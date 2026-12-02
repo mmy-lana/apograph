@@ -1,4 +1,4 @@
-// Animate fidelity bars to their data-width on page load.
+// Toggles the install command block in the hero.
 (function () {
   'use strict';
 
@@ -10,19 +10,5 @@
       installCmd.setAttribute('aria-hidden', hidden ? 'true' : 'false');
       installBtn.setAttribute('aria-expanded', hidden ? 'false' : 'true');
     });
-  }
-
-  function fillBars() {
-    var bars = document.querySelectorAll('.fidelity-bar[data-width]');
-    for (var i = 0; i < bars.length; i++) {
-      var bar = bars[i];
-      bar.style.width = bar.getAttribute('data-width') + '%';
-    }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', fillBars);
-  } else {
-    fillBars();
   }
 })();

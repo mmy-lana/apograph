@@ -6,6 +6,11 @@
  * synthesis over stdio. This module is the single source of the tool set:
  * both the `apograph-mcp` bin (src/mcp.ts) and the `apograph mcp` CLI
  * subcommand start the same server (MCP-01).
+ *
+ * Every crawling tool inherits the crawl engine's robots.txt policy: the
+ * origin's robots.txt is retrieved with the declared `ApographBot`
+ * User-Agent before any page request, disallowed targets are refused with an
+ * explicit error, and a declared `Crawl-delay` is honoured.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -71,7 +76,7 @@ export function createApographServer(): McpServer {
 
 server.tool(
   'apograph_crawl',
-  'Headless crawl of a site from a root URL: dual-viewport screenshots, a11y trees, design tokens, and mirrored image assets, persisted as an evidence bundle under .apograph/evidence/.',
+  'Headless crawl of a site from a root URL: dual-viewport screenshots, a11y trees, design tokens, and mirrored image assets, persisted as an evidence bundle under .apograph/evidence/. Honours the target robots.txt with the declared ApographBot User-Agent; a disallowed root fails with an explicit error.',
   {
     targetUrl: z.string().url(),
     maxDepth: z.number().int().min(0).max(5).optional(),
@@ -112,7 +117,7 @@ server.tool(
 
 server.tool(
   'apograph_clone',
-  'Autonomously crawl a website, derive a plan, synthesize a standalone React 19 + Tailwind CSS frontend, and verify it.',
+  'Crawl a website (robots.txt honoured with the declared ApographBot User-Agent), derive a plan, synthesize a standalone React 19 + Tailwind CSS frontend scaffold, and verify it.',
   {
     targetUrl: z.string().url(),
     maxPages: z.number().int().min(1).max(50).optional(),

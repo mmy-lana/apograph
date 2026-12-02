@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Apograph — a frontend cloning engine for coding agents. Crawl any public website and get a deployable React project.">
-  <title>Apograph — Frontend Cloning Engine</title>
+  <meta name="description" content="Apograph — an evidence-driven cleanroom scaffolding pipeline. Crawl a public site (robots.txt honoured), approve the plan, get a React starter scaffold.">
+  <title>Apograph — Cleanroom Frontend Scaffolding Pipeline</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
   <header class="hero">
     <div class="container">
-      <h1>Apograph — Frontend Cloning Engine</h1>
-      <p class="subtitle">Crawl any public website. Get a deployable React project. Expect 70–85% fidelity and a few hours of polishing.</p>
+      <h1>Apograph — Cleanroom Frontend Scaffolding Pipeline</h1>
+      <p class="subtitle">Crawl a public site with robots.txt honoured, approve the plan, and get a React starter scaffold. A starting point to build on — not a pixel-perfect clone.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="https://github.com/mmy-lana/apograph" rel="noopener">View on GitHub</a>
         <button class="btn btn-secondary" id="install-btn" type="button" aria-expanded="false">Install via npm</button>
@@ -50,53 +50,29 @@
       </div>
     </section>
 
-    <section class="section section-alt" id="fidelity">
+    <section class="section section-alt" id="scope">
       <div class="container">
         <h2>What to expect</h2>
-        <div class="fidelity">
-          <div class="fidelity-row">
-            <span class="fidelity-label">Page structure &amp; layout</span>
-            <span class="fidelity-bar-track"><span class="fidelity-bar bar-green" data-width="90"></span></span>
-            <span class="fidelity-value">90%</span>
-          </div>
-          <div class="fidelity-row">
-            <span class="fidelity-label">Color system &amp; palette</span>
-            <span class="fidelity-bar-track"><span class="fidelity-bar bar-green" data-width="92"></span></span>
-            <span class="fidelity-value">92%</span>
-          </div>
-          <div class="fidelity-row">
-            <span class="fidelity-label">Typography</span>
-            <span class="fidelity-bar-track"><span class="fidelity-bar bar-green" data-width="85"></span></span>
-            <span class="fidelity-value">85%</span>
-          </div>
-          <div class="fidelity-row">
-            <span class="fidelity-label">Navigation</span>
-            <span class="fidelity-bar-track"><span class="fidelity-bar bar-yellowgreen" data-width="80"></span></span>
-            <span class="fidelity-value">80%</span>
-          </div>
-          <div class="fidelity-row">
-            <span class="fidelity-label">Static content</span>
-            <span class="fidelity-bar-track"><span class="fidelity-bar bar-yellow" data-width="75"></span></span>
-            <span class="fidelity-value">75%</span>
-          </div>
-          <div class="fidelity-row">
-            <span class="fidelity-label">CSS animations</span>
-            <span class="fidelity-bar-track"><span class="fidelity-bar bar-orange" data-width="35"></span></span>
-            <span class="fidelity-value">35%</span>
-          </div>
-          <div class="fidelity-row">
-            <span class="fidelity-label">JS-driven interactions</span>
-            <span class="fidelity-bar-track"><span class="fidelity-bar bar-orange" data-width="45"></span></span>
-            <span class="fidelity-value">45%</span>
-          </div>
-          <div class="fidelity-row">
-            <span class="fidelity-label">Authenticated flows</span>
-            <span class="fidelity-bar-track"><span class="fidelity-bar bar-red" data-width="0"></span></span>
-            <span class="fidelity-value fidelity-notsupported">Not supported</span>
-          </div>
+        <div class="expectations">
+          <article class="step-card">
+            <h3>Structure, not screenshots</h3>
+            <p>Every generated component is grounded in measured geometry, design tokens, and the page's text corpus.</p>
+          </article>
+          <article class="step-card">
+            <h3>Simple pages work best</h3>
+            <p>Static, section-based pages scaffold well. Dense, animated, canvas-heavy, or authenticated interfaces need substantial manual work.</p>
+          </article>
+          <article class="step-card">
+            <h3>You hold the gate</h3>
+            <p>Nothing is synthesized until you approve the plan. Review the evidence, prune routes, then generate.</p>
+          </article>
+          <article class="step-card">
+            <h3>Measured, not promised</h3>
+            <p>No fidelity percentage is claimed here. Run <code>apograph verify</code> and <code>apograph clone-verify</code> to measure your own result.</p>
+          </article>
         </div>
         <aside class="callout">
-          <p>These are realistic averages on typical company and portfolio sites. Animation-heavy sites, heavily JavaScript-driven SPAs, and sites behind authentication will need significantly more manual work.</p>
+          <p>Apograph is intended for starter scaffolding and structural inspiration, not for republishing third-party content or assets. It honours <code>robots.txt</code>, declares an honest User-Agent, and is not affiliated with any site it is pointed at.</p>
         </aside>
       </div>
     </section>
@@ -110,7 +86,7 @@
             <pre class="codeblock"><code>npm i -g apograph-agents</code></pre>
           </li>
           <li>
-            <h3>2. Clone a site</h3>
+            <h3>2. Scaffold a site</h3>
             <pre class="codeblock"><code>apograph clone https://yoursite.com</code></pre>
           </li>
           <li>
@@ -124,7 +100,7 @@
 
   <footer class="footer">
     <div class="container">
-      <p>MIT License · Built with Playwright, Vercel AI SDK, and React 19 · Not affiliated with any cloned site</p>
+      <p>MIT License · Built with Playwright, Vercel AI SDK, and React 19 · Honours robots.txt · Not affiliated with any site it is pointed at</p>
     </div>
   </footer>
 

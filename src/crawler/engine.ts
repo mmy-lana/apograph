@@ -24,6 +24,13 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { validateNetworkUrl, type NetworkPolicyOptions } from './network-policy.js';
+import {
+  USER_AGENT,
+  assertRobotsAllowed,
+  createBypassPolicy,
+  createRobotsPolicyResolver,
+} from './robots.js';
+import type { RobotsDecision, RobotsPolicy } from './robots.js';
 import type { Browser, Frame, Page, Response as PageResponse } from 'playwright';
 import type {
   AssetEntry,
@@ -85,6 +92,16 @@ export interface CrawlOptions {
   /** Same-origin crawl scope. Defaults to `site`. */
   scope?: CrawlScope;
   networkPolicy?: NetworkPolicyOptions;
+  /**
+   * Declared User-Agent used for robots.txt retrieval and page navigation.
+   * Defaults to the honest `ApographBot` identity.
+   */
+  userAgent?: string;
+  /**
+   * Honour the target's robots.txt. Defaults to true; set false only for
+   * sites you own (the CLI surfaces this as `--ignore-robots`).
+   */
+  respectRobots?: boolean;
 }
 
 /** Desktop capture viewport. */
@@ -301,6 +318,17 @@ export async function crawlEvidence(options: CrawlOptions): Promise<EvidenceMani
   await mkdir(screenshotsDir, { recursive: true });
   await mkdir(assetsDir, { recursive: true });
 
+  // robots.txt provenance gate: resolved BEFORE Chromium launches, so a
+  // disallowed root aborts with zero page requests and no browser process.
+  // The resolver memoises per origin, so a whole crawl costs one retrieval.
+  const userAgent = options.userAgent ?? USER_AGENT;
+  const robotsFor: (target: string) => Promise<RobotsPolicy> =
+    options.respectRobots === false
+      ? async () => createBypassPolicy(userAgent)
+      : createRobotsPolicyResolver({ userAgent });
+  const rootRobots = await robotsFor(requestedRoot);
+  assertRobotsAllowed(rootRobots, requestedRoot);
+
   const startedAt = Date.now();
 
   const browser = await launchHeadlessChromium();
@@ -318,11 +346,16 @@ export async function crawlEvidence(options: CrawlOptions): Promise<EvidenceMani
     failedNavigations: [],
     uncapturedResources: [],
     redirectAliases: [],
+    robots: rootRobots.record(),
   };
 
   const visited = new Set<string>();
   const queued = new Set<string>();
   const recordedSkips = new Set<string>();
+  /** Page navigations started so far, for the declared Crawl-delay. */
+  let navigationsStarted = 0;
+  /** Politeness delay declared by robots.txt (0 when none is declared). */
+  const politenessDelayMs = rootRobots.crawlDelayMs;
   const frontier: FrontierEntry[] = [
     { url: requestedRoot, depth: 0, priority: 0, order: 0 },
   ];
@@ -351,7 +384,10 @@ export async function crawlEvidence(options: CrawlOptions): Promise<EvidenceMani
   let pendingAlias: RedirectAliasRecord | null = null;
 
   try {
-    const context = await browser.newContext({ viewport: { ...DESKTOP_VIEWPORT } });
+    const context = await browser.newContext({
+      viewport: { ...DESKTOP_VIEWPORT },
+      userAgent,
+    });
     await context.route('**/*', async (route) => {
       const resourceUrl = route.request().url();
       if (/^(data:|blob:|about:)/i.test(resourceUrl)) {
@@ -427,6 +463,13 @@ export async function crawlEvidence(options: CrawlOptions): Promise<EvidenceMani
       visited.add(entry.url);
 
       const path = safePathname(entry.url);
+
+      // Declared crawl politeness: honour robots.txt `Crawl-delay` between
+      // page navigations (bounded, and only when the origin declares one).
+      if (politenessDelayMs > 0 && navigationsStarted > 0) {
+        await delay(politenessDelayMs);
+      }
+      navigationsStarted += 1;
 
       let title = '';
       // Settle-time measurement for instant redirect detection (spec s2.2):
@@ -719,7 +762,7 @@ export async function crawlEvidence(options: CrawlOptions): Promise<EvidenceMani
 
       // Link discovery (scoped against the canonical root).
       const scopeFilter = createScopeFilter(canonicalRoot, scope);
-      await enqueueLinks(page, entry, canonicalRoot, scopeFilter, maxDepth, maxPages, bookkeeping, skip);
+      await enqueueLinks(page, entry, canonicalRoot, scopeFilter, robotsFor, maxDepth, maxPages, bookkeeping, skip);
 
       // SPA-aware hash-anchor sub-captures: scroll to each `#target` on the
       // current page and record desktop screenshots as sub-captures of this
@@ -962,14 +1005,15 @@ interface CrawlBookkeeping {
 
 /**
  * Discovers same-origin, in-scope links on the page and enqueues the
- * crawlable ones, recording skips (off-site, out-of-scope, non-page,
- * over-depth, page-cap) as diagnostics.
+ * crawlable ones, recording skips (off-site, out-of-scope, robots-disallowed,
+ * non-page, over-depth, page-cap) as diagnostics.
  */
 async function enqueueLinks(
   page: Page,
   entry: FrontierEntry,
   rootUrl: string,
   scopeFilter: (url: string) => boolean,
+  robotsFor: (target: string) => Promise<RobotsPolicy>,
   maxDepth: number,
   maxPages: number,
   bookkeeping: CrawlBookkeeping,
@@ -993,6 +1037,14 @@ async function enqueueLinks(
 
     if (!scopeFilter(normalized)) {
       skip(normalized, 'out-of-scope');
+      continue;
+    }
+
+    // robots.txt is evaluated per candidate before anything is enqueued, so a
+    // disallowed path is recorded as a skip rather than silently dropped.
+    const robotsDecision: RobotsDecision = (await robotsFor(normalized)).isAllowed(normalized);
+    if (!robotsDecision.allowed) {
+      skip(normalized, `blocked by robots.txt (${robotsDecision.rule ?? 'disallowed'})`);
       continue;
     }
 
@@ -1123,4 +1175,11 @@ function safePathname(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** Resolves after `ms` milliseconds (declared Crawl-delay politeness). */
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }

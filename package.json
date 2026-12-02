@@ -1,7 +1,7 @@
 {
   "name": "apograph-agents",
   "version": "0.5.0",
-  "description": "Industrial cleanroom website recreation engine — headless multi-page crawl, vision-driven React synthesis, and 3-tier verification",
+  "description": "Cleanroom frontend scaffolding pipeline — robots.txt-aware headless crawl, approval-gated plan, React 19 + Tailwind CSS synthesis with compiler repair, and 3-tier verification",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -13,8 +13,10 @@
     "url": "https://github.com/mmy-lana/apograph/issues"
   },
   "keywords": [
-    "website-cloner",
-    "website-recreation",
+    "frontend-scaffolding",
+    "cleanroom-scaffolding",
+    "robots-txt",
+    "provenance",
     "ai-agent",
     "mcp",
     "mcp-server",
@@ -22,8 +24,7 @@
     "react19",
     "tailwind-v4",
     "vision-llm",
-    "ollama",
-    "cleanroom"
+    "ollama"
   ],
   "files": [
     "dist",
@@ -40,7 +41,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "tsc && node --test tests/setup.test.ts tests/config.test.ts tests/health.test.ts tests/theme.test.ts tests/corpus.test.ts tests/ui.test.ts tests/gate.test.ts tests/repair.test.ts tests/scroll.test.ts tests/synthesis-guard.test.ts tests/llm.test.ts tests/compiler-repair.test.ts tests/crop-asset.test.ts tests/security-regression.test.ts tests/evidence-path.test.ts tests/font-replay.test.ts tests/geometry-evidence.test.ts tests/capture-state.test.ts tests/palette-snap.test.ts tests/canvas-overlay.test.ts tests/emit-hygiene.test.ts tests/asset-mirror.test.ts tests/navigation-readiness.test.ts tests/pristine-evidence.test.ts tests/modular-evidence.test.ts tests/compile-heal.test.ts tests/link-evidence.test.ts tests/evidence-summary.test.ts tests/sanitize.test.ts",
+    "test": "tsc && node --test tests/setup.test.ts tests/config.test.ts tests/health.test.ts tests/theme.test.ts tests/corpus.test.ts tests/ui.test.ts tests/gate.test.ts tests/repair.test.ts tests/scroll.test.ts tests/synthesis-guard.test.ts tests/llm.test.ts tests/compiler-repair.test.ts tests/crop-asset.test.ts tests/security-regression.test.ts tests/evidence-path.test.ts tests/font-replay.test.ts tests/geometry-evidence.test.ts tests/capture-state.test.ts tests/palette-snap.test.ts tests/canvas-overlay.test.ts tests/emit-hygiene.test.ts tests/asset-mirror.test.ts tests/navigation-readiness.test.ts tests/pristine-evidence.test.ts tests/modular-evidence.test.ts tests/compile-heal.test.ts tests/link-evidence.test.ts tests/evidence-summary.test.ts tests/sanitize.test.ts tests/robots.test.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "bump:patch": "pnpm typecheck && pnpm build && npm version patch",

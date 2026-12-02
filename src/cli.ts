@@ -19,6 +19,12 @@
  * the crawl, asset mirror, and evidence extraction, prints an evidence
  * summary table (including the bot-check verdict), and exits 0 without
  * calling the LLM.
+ *
+ * `clone` and `crawl` honour the target's robots.txt before any page request:
+ * the crawler declares itself with the `ApographBot` User-Agent, a disallowed
+ * root aborts with an explicit error, disallowed links are recorded as skips,
+ * and a declared `Crawl-delay` is respected. `--ignore-robots` is an explicit
+ * opt-out for sites you own.
  */
 
 import { Command } from 'commander';
@@ -26,16 +32,18 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import * as p from '@clack/prompts';
-import type { CrawlScope, EvidenceManifest, ViewportMode } from './types.js';
+import type { CrawlScope, EvidenceManifest, RobotsRecord, ViewportMode } from './types.js';
 import type { ApographPlan } from './plan/schema.js';
 import { crawlEvidence } from './crawler/engine.js';
 import { BotBlockedError } from './crawler/health.js';
+import { RobotsDisallowedError } from './crawler/robots.js';
 import { urlHasSubpath } from './crawler/urls.js';
 import {
   buildEvidenceSummaryRows,
   blockedSummaryRow,
   formatEvidenceSummaryTable,
 } from './commands/evidenceSummary.js';
+import type { EvidenceSummaryRow } from './commands/evidenceSummary.js';
 import {
   synthesizeModularProject,
   copyMirroredAssets,
@@ -140,27 +148,56 @@ function isInteractive(nonInteractive: boolean): boolean {
 }
 
 /**
+ * Renders the robots.txt provenance recorded for a crawl as one line, or null
+ * when the bundle predates the policy. Keeps the declared identity and the
+ * politeness outcome visible in the CLI output, not only in the manifest.
+ */
+function formatRobotsProvenance(record: RobotsRecord | undefined): string | null {
+  if (record === undefined) return null;
+  const delay =
+    record.crawlDelayMs > 0 ? `, crawl-delay ${record.crawlDelayMs}ms honoured` : '';
+  const httpStatus = record.httpStatus === null ? '' : `, HTTP ${record.httpStatus}`;
+  return `robots.txt: ${record.status}${httpStatus}${delay} (agent ${record.userAgent})`;
+}
+
+/**
  * Prints the pre-flight evidence summary for `--dry-run` runs: the evidence
  * table (title, text spans, images, screenshot, bot-check verdict) and a
- * closing note. A `blocked` abort renders the block verdict instead. No LLM
- * is ever called from this path — the dry run ends here (exit 0).
+ * closing note. A `blocked` bot challenge or a robots.txt refusal renders its
+ * verdict instead. No LLM is ever called from this path — the dry run ends
+ * here (exit 0).
  */
 function printDryRunSummary(
   manifest: EvidenceManifest | null,
   blocked?: BotBlockedError,
+  robotsBlocked?: RobotsDisallowedError,
 ): void {
-  const rows =
+  const rows: EvidenceSummaryRow[] =
     manifest !== null
       ? buildEvidenceSummaryRows(manifest)
       : blocked !== undefined
         ? [blockedSummaryRow(blocked.url, blocked.verdict)]
-        : [];
+        : robotsBlocked !== undefined
+          ? [
+              {
+                route: '(crawl aborted)',
+                title: robotsBlocked.url,
+                textSpans: 0,
+                imageAssets: 0,
+                screenshot: '(none)',
+                botCheck: 'blocked by robots.txt',
+              },
+            ]
+          : [];
 
   console.log('');
   console.log('Evidence summary (pre-flight inspection):');
   console.log(formatEvidenceSummaryTable(rows));
 
-  if (blocked !== undefined) {
+  if (robotsBlocked !== undefined) {
+    console.log('');
+    console.log(`✖ ${robotsBlocked.message}`);
+  } else if (blocked !== undefined) {
     console.log('');
     console.log(`✖ ${blocked.message}`);
     console.log(`  Detected: ${blocked.verdict.detail}`);
@@ -171,6 +208,8 @@ function printDryRunSummary(
     console.log(
       `  ${rows.length} route(s), ${spans} text span(s), ${images} image asset(s) mirrored.`,
     );
+    const provenance = formatRobotsProvenance(manifest.diagnostics.robots);
+    if (provenance !== null) console.log(`  ${provenance}`);
   }
 
   console.log('');
@@ -546,6 +585,10 @@ interface ClonePipelineOptions {
   interactive: boolean;
   /** Exit 0 even when synthesis used fallback templates (`--allow-degraded`). */
   allowDegraded?: boolean;
+  /** Honour the target's robots.txt (false only for sites you own). */
+  respectRobots: boolean;
+  /** Declared User-Agent override (defaults to the ApographBot identity). */
+  userAgent?: string;
   /** Run a final live original-vs-clone comparison. */
   liveVerify?: boolean;
   /** Minimum live pixel similarity per route. */
@@ -578,6 +621,8 @@ async function runClonePipeline(options: ClonePipelineOptions): Promise<void> {
     verify,
     interactive,
     allowDegraded,
+    respectRobots,
+    userAgent,
     resumeFrom,
   } = options;
 
@@ -636,12 +681,16 @@ async function runClonePipeline(options: ClonePipelineOptions): Promise<void> {
           maxPages: maxPagesCap ?? maxPages,
           viewport,
           scope,
+          respectRobots,
+          userAgent,
         });
       } catch (cause) {
         activeSpinner.stop(
           cause instanceof BotBlockedError
             ? 'Crawl aborted — bot challenge detected'
-            : 'Crawl failed',
+            : cause instanceof RobotsDisallowedError
+              ? 'Crawl refused by robots.txt'
+              : 'Crawl failed',
         );
         activeSpinner = null;
         activeLabel = null;
@@ -649,6 +698,10 @@ async function runClonePipeline(options: ClonePipelineOptions): Promise<void> {
         // cleanly (exit 0) — that verdict is exactly what pre-flight is for.
         if (options.dryRun === true && cause instanceof BotBlockedError) {
           printDryRunSummary(null, cause);
+          return;
+        }
+        if (options.dryRun === true && cause instanceof RobotsDisallowedError) {
+          printDryRunSummary(null, undefined, cause);
           return;
         }
         throw cause;
@@ -779,6 +832,10 @@ interface CloneOptions {
   liveThreshold: string;
   liveRetry?: boolean;
   dryRun?: boolean;
+  /** Ignore the target's robots.txt (sites you own only). */
+  ignoreRobots?: boolean;
+  /** Declared User-Agent override. */
+  userAgent?: string;
 }
 
 /** Options for the `crawl` command. */
@@ -789,6 +846,10 @@ interface CrawlCliOptions {
   viewport: string;
   scope?: string;
   dryRun?: boolean;
+  /** Ignore the target's robots.txt (sites you own only). */
+  ignoreRobots?: boolean;
+  /** Declared User-Agent override. */
+  userAgent?: string;
 }
 
 /** Options for the `plan` command. */
@@ -827,7 +888,7 @@ const program = new Command('apograph');
 program
   .name('apograph')
   .version(getVersion())
-  .description('Cleanroom reverse-engineering and code synthesis tool');
+  .description('Cleanroom frontend scaffolding pipeline: crawl (robots.txt aware) → plan (approval gate) → synthesize → verify');
 
 program
   .command('plan')
@@ -891,6 +952,8 @@ program
   .option('--max-pages <number>', 'max pages to crawl', '10')
   .option('--viewport <mode>', 'viewports to screenshot: both, desktop, or mobile', 'both')
   .option('--scope <mode>', 'crawl scope for subpath URLs: single, subtree, or site')
+  .option('--ignore-robots', 'ignore the target\'s robots.txt — only for sites you own')
+  .option('--user-agent <string>', 'override the declared User-Agent sent to the target')
   .option('--dry-run', 'pre-flight inspection: crawl, mirror assets, extract evidence, print a summary table, and exit without synthesis')
   .action(async (url: string, options: CrawlCliOptions) => {
     const viewport = parseViewportOption(options.viewport);
@@ -907,6 +970,7 @@ program
     const progress = startProgress('Crawl in progress');
     let manifest: EvidenceManifest | null = null;
     let blocked: BotBlockedError | null = null;
+    let robotsBlocked: RobotsDisallowedError | null = null;
     try {
       manifest = await crawlEvidence({
         rootUrl: url,
@@ -915,21 +979,29 @@ program
         maxPages: maxPagesCap ?? parseNumber(options.maxPages, 10),
         viewport,
         scope,
+        respectRobots: options.ignoreRobots !== true,
+        userAgent: options.userAgent,
       });
     } catch (cause) {
       if (options.dryRun === true && cause instanceof BotBlockedError) {
         blocked = cause;
+      } else if (options.dryRun === true && cause instanceof RobotsDisallowedError) {
+        robotsBlocked = cause;
       } else {
         throw cause;
       }
     } finally {
       progress.stop(
-        blocked !== null ? 'Crawl aborted — bot challenge detected' : 'Crawl finished',
+        robotsBlocked !== null
+          ? 'Crawl refused by robots.txt'
+          : blocked !== null
+            ? 'Crawl aborted — bot challenge detected'
+            : 'Crawl finished',
       );
     }
 
     if (options.dryRun === true) {
-      printDryRunSummary(manifest, blocked ?? undefined);
+      printDryRunSummary(manifest, blocked ?? undefined, robotsBlocked ?? undefined);
       return;
     }
     if (manifest === null) return;
@@ -940,6 +1012,8 @@ program
     console.log(`  Links discovered: ${manifest.stats.linksDiscovered}`);
     console.log(`  Assets mirrored:  ${manifest.stats.assetsDownloaded} downloaded, ` +
       `${manifest.stats.assetsFailed} failed, ${manifest.stats.externalAssets} external`);
+    const provenance = formatRobotsProvenance(manifest.diagnostics.robots);
+    if (provenance !== null) console.log(`  ${provenance}`);
     console.log(`  Manifest:         ${resolve(options.evidence, 'manifest.json')}`);
   });
 
@@ -959,6 +1033,8 @@ program
   .option('--no-verify', 'skip the 3-tier verification pass')
   .option('--model <id>', 'override the active model ID for this run')
   .option('--allow-degraded', 'exit 0 even when synthesis used fallback templates')
+  .option('--ignore-robots', 'ignore the target\'s robots.txt — only for sites you own')
+  .option('--user-agent <string>', 'override the declared User-Agent sent to the target')
   .option('--dry-run', 'pre-flight inspection: crawl, mirror assets, extract evidence, print a summary table, and exit without plan gate or synthesis')
    .option('--live-verify', 'run final live original-vs-clone comparison')
    .option('--live-threshold <number>', 'minimum live pixel similarity per route', '70')
@@ -1009,6 +1085,8 @@ program
       verify: options.verify,
       interactive,
       allowDegraded: options.allowDegraded,
+      respectRobots: options.ignoreRobots !== true,
+      userAgent: options.userAgent,
       liveVerify: options.liveVerify,
       liveThreshold: parseNumber(options.liveThreshold, 70),
       liveRetry: options.liveRetry,
@@ -1054,6 +1132,7 @@ program
       force: false,
       verify: options.verify,
       interactive,
+      respectRobots: true,
       resumeFrom: checkpoint,
     });
   });

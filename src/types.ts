@@ -275,6 +275,33 @@ export interface RedirectAliasRecord {
   settleTimeMs: number;
 }
 
+/**
+ * How the crawl's robots.txt provenance was established for the crawled
+ * origin:
+ * - `fetched` — retrieved and evaluated;
+ * - `absent` — the origin serves no robots.txt (404/410), so nothing is
+ *   disallowed;
+ * - `unreachable` — retrieval failed (5xx, access-restricted, timeout), which
+ *   is treated as a full disallow (RFC 9309 §2.3.1.4);
+ * - `ignored` — the operator opted out via `--ignore-robots`.
+ */
+export type RobotsStatus = 'fetched' | 'absent' | 'unreachable' | 'ignored';
+
+/**
+ * robots.txt provenance recorded for one crawl run, so every evidence bundle
+ * states which crawler identity asked and what the origin's policy was.
+ */
+export interface RobotsRecord {
+  /** The declared User-Agent used for page navigation and robots.txt retrieval. */
+  userAgent: string;
+  /** Outcome of the robots.txt retrieval. */
+  status: RobotsStatus;
+  /** HTTP status of the robots.txt response (null when none was received). */
+  httpStatus: number | null;
+  /** Declared `Crawl-delay` honoured between page navigations, in milliseconds. */
+  crawlDelayMs: number;
+}
+
 /** Crawl problems recorded for the manifest's diagnostics section. */
 export interface CrawlDiagnostics {
   skippedUrls: SkippedUrl[];
@@ -282,6 +309,11 @@ export interface CrawlDiagnostics {
   uncapturedResources: UncapturedResource[];
   /** Instant redirect aliases recorded instead of dead transition frames. */
   redirectAliases: RedirectAliasRecord[];
+  /**
+   * robots.txt provenance for the crawled origin. Absent in evidence bundles
+   * captured before the policy existed.
+   */
+  robots?: RobotsRecord;
 }
 
 /** Aggregate statistics for one crawl run. */

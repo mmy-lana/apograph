@@ -34,6 +34,11 @@ import {
 import { captureDOMSnapshot } from '../harvester/dom.js';
 import { launchHeadlessChromium } from '../crawler/engine.js';
 import { validateNetworkUrl } from '../crawler/network-policy.js';
+import {
+  USER_AGENT,
+  assertRobotsAllowed,
+  createRobotsPolicyResolver,
+} from '../crawler/robots.js';
 
 // ---------------------------------------------------------------------------
 // Index parsing (spec s8.5)
@@ -536,9 +541,15 @@ export async function recrawlRoute(
   // (loopback, private ranges, link-local) are rejected before Chromium is
   // launched — never merely before navigation.
   await validateNetworkUrl(route.url);
+  // robots.txt gate: a selective re-crawl is still a crawl, so a route the
+  // origin disallows is refused rather than silently re-fetched.
+  assertRobotsAllowed(await createRobotsPolicyResolver({ userAgent: USER_AGENT })(route.url), route.url);
   const browser = await launchHeadlessChromium();
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      userAgent: USER_AGENT,
+    });
     await context.route('**/*', async (requestRoute) => {
       const resourceUrl = requestRoute.request().url();
       if (/^(data:|blob:|about:)/i.test(resourceUrl)) {
