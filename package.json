@@ -1,6 +1,6 @@
 {
   "name": "apograph-agents",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Cleanroom frontend scaffolding pipeline — robots.txt-aware headless crawl, approval-gated plan, React 19 + Tailwind CSS synthesis with compiler repair, and 3-tier verification",
   "type": "module",
   "license": "MIT",
