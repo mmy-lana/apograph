@@ -14,8 +14,10 @@ compiler errors, and then verifies the result in three tiers: build → route sm
 
 The engineering is the pipeline, not the crawler: an approval gate (`src/plan/gate.ts`), a
 closed-loop compiler repair stage (`src/compiler/repair.ts`, `src/synthesizer/compileHeal.ts`),
-an emission-hygiene layer (`src/emitter/sanitize.ts`), and a verifier that re-checks what the
-synthesizer produced (`src/verifier/engine.ts`).
+an emission-hygiene layer (`src/emitter/sanitize.ts` — a TypeScript/JSX lexer that escapes
+apostrophes inside single-quoted literals so emitted code compiles), path containment
+(`src/utils/fs-safe.ts` — `resolveContainedPath`, symlink rejection), and a verifier that
+re-checks what the synthesizer produced (`src/verifier/engine.ts`).
 
 ## Scope — what this is, and what it is not
 
@@ -53,7 +55,8 @@ evidence is the test suite and the verification tiers, both of which you can run
 3 · SYNTHESIZE     src/synthesizer/ · src/emitter/ · src/compiler/repair.ts
    One component per approved route, grounded in that route's evidence.
    Deterministic scaffold + palette snapping + type-scale replay.
-   Compiler repair loop; emission hygiene (path-traversal guards, sanitisation).
+   Compiler repair loop; emission hygiene (`src/emitter/sanitize.ts`) and path
+   containment (`src/utils/fs-safe.ts`).
 
 4 · VERIFY         src/verifier/engine.ts · src/verifier/report.ts
    Tier 1: TypeScript build.  Tier 2: headless route smoke.
@@ -64,6 +67,13 @@ evidence is the test suite and the verification tiers, both of which you can run
 ## CLI and MCP surface
 
 The published npm package is **`apograph-agents`**. It installs three binaries:
+
+> **Version note.** The npm registry currently serves **0.5.0**; this repository is **0.5.1**
+> (tagged `v0.5.1`). The 0.5.1 build is verified locally — 378 tests, `tsc` build, and
+> `npm pack` (89 files, `apograph-agents-0.5.1.tgz`) — but it is **not yet published**, so
+> `npx apograph-agents@latest` resolves to 0.5.0. Everything described in this README applies
+> to both; treat the 0.5.1 difference as a patch-level delta.
+
 
 ```bash
 npx apograph-agents clone https://example.com   # one-off
