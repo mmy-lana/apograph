@@ -696,7 +696,7 @@ export async function generateStructuredFilesFromParts(
     generateText({
       model,
       maxRetries: 0,
-      maxTokens: GENERATION_MAX_OUTPUT_TOKENS,
+      maxOutputTokens: GENERATION_MAX_OUTPUT_TOKENS,
       abortSignal: llmTimeoutSignal(),
       ...(systemPrompt !== undefined ? { system: systemPrompt } : {}),
       messages: [
@@ -769,7 +769,7 @@ export async function repairCodeFile(
     const result = await generateText({
       model,
       maxRetries: 0,
-      maxTokens: GENERATION_MAX_OUTPUT_TOKENS,
+      maxOutputTokens: GENERATION_MAX_OUTPUT_TOKENS,
       abortSignal: llmTimeoutSignal(),
       system:
         'You are a code repair agent. You receive one source file and a list of ' +

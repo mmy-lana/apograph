@@ -38,7 +38,7 @@ export type PlanRoute = z.infer<typeof PlanRouteSchema>;
 
 /** Aggregated design system extracted from the evidence bundle. */
 export const DesignSystemSchema = z.object({
-  colors: z.record(z.string()),
+  colors: z.record(z.string(), z.string()),
   fonts: z.array(z.string()),
   spacing: z.array(z.string()),
   radii: z.array(z.string()),
@@ -51,7 +51,7 @@ export type DesignSystem = z.infer<typeof DesignSystemSchema>;
  * `approved` starts `false` and is only flipped by the approval gate.
  */
 export const ApographPlanSchema = z.object({
-  targetUrl: z.string().url(),
+  targetUrl: z.url(),
   appName: z.string(),
   stack: z.literal('react-vite-tailwind'),
   version: z.number(),

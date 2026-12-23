@@ -29,19 +29,19 @@ export const DEFAULT_EVIDENCE_DIR = '.apograph/evidence';
 export const PLAN_FILENAME = 'apograph-plan.json';
 
 /** Strict structural validation for one route record of an evidence bundle. */
-const EvidenceRouteSchema = z.object({
-  url: z.string().url(),
+const EvidenceRouteSchema = z.looseObject({
+  url: z.url(),
   path: z.string().regex(/^\/[^\r\n]*$/),
   title: z.string(),
   desktopScreenshot: z.string().nullable(),
   mobileScreenshot: z.string().nullable(),
-  a11yTree: z.object({ role: z.string() }).passthrough(),
-  tokens: z.object({ colors: z.record(z.string()), fonts: z.array(z.string()), spacing: z.array(z.string()), radii: z.array(z.string()) }).passthrough(),
-}).passthrough();
+  a11yTree: z.looseObject({ role: z.string() }),
+  tokens: z.looseObject({ colors: z.record(z.string(), z.string()), fonts: z.array(z.string()), spacing: z.array(z.string()), radii: z.array(z.string()) }),
+});
 
 /** Strict structural validation for evidence consumed by synthesis/verification. */
 const EvidenceManifestSchema = z.object({
-  targetUrl: z.string().url(),
+  targetUrl: z.url(),
   crawledAt: z.string().min(1),
   stats: z.object({
     pagesCrawled: z.number().int().nonnegative(),
@@ -52,8 +52,8 @@ const EvidenceManifestSchema = z.object({
     durationMs: z.number().nonnegative(),
   }),
   routes: z.array(EvidenceRouteSchema).max(500),
-  assets: z.array(z.object({ originalUrl: z.string().url(), localPath: z.string().nullable(), status: z.enum(['downloaded', 'failed', 'external']) }).passthrough()).max(2000),
-  diagnostics: z.object({ skippedUrls: z.array(z.object({ url: z.string(), reason: z.string() })), failedNavigations: z.array(z.object({ url: z.string(), reason: z.string() })), uncapturedResources: z.array(z.object({ url: z.string(), reason: z.string() })), redirectAliases: z.array(z.object({ from: z.string().url(), to: z.string().url(), settleTimeMs: z.number().nonnegative() })) }),
+  assets: z.array(z.looseObject({ originalUrl: z.url(), localPath: z.string().nullable(), status: z.enum(['downloaded', 'failed', 'external']) })).max(2000),
+  diagnostics: z.object({ skippedUrls: z.array(z.object({ url: z.string(), reason: z.string() })), failedNavigations: z.array(z.object({ url: z.string(), reason: z.string() })), uncapturedResources: z.array(z.object({ url: z.string(), reason: z.string() })), redirectAliases: z.array(z.object({ from: z.url(), to: z.url(), settleTimeMs: z.number().nonnegative() })) }),
 });
 
 function manifestFromUnknown(raw: unknown, source: string): EvidenceManifest {

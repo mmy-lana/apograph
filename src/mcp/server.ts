@@ -78,7 +78,7 @@ server.tool(
   'apograph_crawl',
   'Headless crawl of a site from a root URL: dual-viewport screenshots, a11y trees, design tokens, and mirrored image assets, persisted as an evidence bundle under .apograph/evidence/. Honours the target robots.txt with the declared ApographBot User-Agent; a disallowed root fails with an explicit error.',
   {
-    targetUrl: z.string().url(),
+    targetUrl: z.url(),
     maxDepth: z.number().int().min(0).max(5).optional(),
     maxPages: z.number().int().min(1).max(50).optional(),
   },
@@ -119,7 +119,7 @@ server.tool(
   'apograph_clone',
   'Crawl a website (robots.txt honoured with the declared ApographBot User-Agent), derive a plan, synthesize a standalone React 19 + Tailwind CSS frontend scaffold, and verify it.',
   {
-    targetUrl: z.string().url(),
+    targetUrl: z.url(),
     maxPages: z.number().int().min(1).max(50).optional(),
     verify: z.boolean().optional().default(true),
     workspaceDir: z.string().min(1).optional(),

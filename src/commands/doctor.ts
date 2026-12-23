@@ -90,7 +90,7 @@ async function checkLlm(): Promise<CheckResult> {
     const result = await generateText({
       model,
       prompt: 'ping',
-      maxTokens: 1,
+      maxOutputTokens: 1,
     });
     return {
       label: `LLM connectivity (${provider})`,
@@ -182,7 +182,7 @@ async function checkCapabilities(): Promise<CheckResult[]> {
     label: 'Structured output support',
     pass: capabilities.structuredOutput,
     detail: capabilities.structuredOutput
-      ? 'model accepted a json_schema generateObject probe'
+      ? 'model accepted a json_schema structured-output probe'
       : 'probe rejected — the pipeline will use the generateText + JSON-extraction fallback',
     fix: capabilities.structuredOutput ? null : 'No action needed (automatic fallback). Cloud models can enable native structured output.',
   });
