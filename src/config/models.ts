@@ -85,15 +85,29 @@ export function resolveModelId(
 }
 
 /**
+ * Optional collaborators for {@link getModel}. All fields default to the live
+ * process environment / persisted config, so production callers pass nothing;
+ * tests inject a deterministic env/config and a fake fetch implementation.
+ */
+export interface ModelResolutionOptions {
+  env?: Record<string, string | undefined>;
+  config?: ApographConfig | null;
+  fetch?: typeof fetch;
+}
+
+/**
  * Resolves the primary LanguageModel for a role, following the precedence
  * order documented at the top of this module.
  */
-export function getModel(): LanguageModel {
-  const provider = resolveProviderName();
+export function getModel(options: ModelResolutionOptions = {}): LanguageModel {
+  const activeEnv = options.env ?? env;
+  const activeConfig = options.config !== undefined ? options.config : persistedConfig;
+  const provider = resolveProvider(activeEnv, activeConfig);
+  const fetchOption = options.fetch !== undefined ? { fetch: options.fetch } : {};
 
   if (provider === 'gateway') {
-    const baseURL = env.APOGRAPH_BASE_URL ?? persistedConfig?.baseUrl;
-    const apiKey = env.APOGRAPH_API_KEY ?? persistedConfig?.apiKey;
+    const baseURL = activeEnv.APOGRAPH_BASE_URL ?? activeConfig?.baseUrl;
+    const apiKey = activeEnv.APOGRAPH_API_KEY ?? activeConfig?.apiKey;
 
     if (baseURL === undefined || apiKey === undefined) {
       throw new Error(
@@ -103,12 +117,13 @@ export function getModel(): LanguageModel {
       );
     }
 
-    const gateway = createOpenAI({ baseURL, apiKey });
-    return gateway(resolveModelId('gateway'));
+    const gateway = createOpenAI({ baseURL, apiKey, ...fetchOption });
+    // Chat Completions keeps compatibility with OpenAI-compatible gateways/Ollama.
+    return gateway.chat(resolveModelId('gateway', activeEnv, activeConfig));
   }
 
   if (provider === 'anthropic') {
-    const apiKey = env.ANTHROPIC_API_KEY ?? persistedConfig?.apiKey;
+    const apiKey = activeEnv.ANTHROPIC_API_KEY ?? activeConfig?.apiKey;
     if (apiKey === undefined) {
       throw new Error(
         'Anthropic provider selected but no API key found. Run `apograph config` ' +
@@ -116,12 +131,12 @@ export function getModel(): LanguageModel {
       );
     }
 
-    const anthropic = createAnthropic({ apiKey });
-    return anthropic(resolveModelId('anthropic'));
+    const anthropic = createAnthropic({ apiKey, ...fetchOption });
+    return anthropic(resolveModelId('anthropic', activeEnv, activeConfig));
   }
 
   if (provider === 'openai') {
-    const apiKey = env.OPENAI_API_KEY ?? persistedConfig?.apiKey;
+    const apiKey = activeEnv.OPENAI_API_KEY ?? activeConfig?.apiKey;
     if (apiKey === undefined) {
       throw new Error(
         'OpenAI provider selected but no API key found. Run `apograph config` ' +
@@ -129,16 +144,17 @@ export function getModel(): LanguageModel {
       );
     }
 
-    const openai = createOpenAI({ apiKey });
-    return openai(resolveModelId('openai'));
+    const openai = createOpenAI({ apiKey, ...fetchOption });
+    return openai.chat(resolveModelId('openai', activeEnv, activeConfig));
   }
 
   // Local dev fallback: Ollama exposes an OpenAI-compatible endpoint.
   const local = createOpenAI({
     baseURL: LOCAL_OLLAMA_BASE_URL,
-    apiKey: env.OLLAMA_API_KEY ?? persistedConfig?.apiKey ?? 'ollama',
+    apiKey: activeEnv.OLLAMA_API_KEY ?? activeConfig?.apiKey ?? 'ollama',
+    ...fetchOption,
   });
-  return local(resolveModelId('local'));
+  return local.chat(resolveModelId('local', activeEnv, activeConfig));
 }
 
 /** High-capability model used for final code synthesis (Layer 5). */

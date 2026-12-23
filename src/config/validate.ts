@@ -10,7 +10,7 @@
  * runtime fallbacks in `src/synthesizer/llm.ts` stay authoritative.
  */
 
-import { generateObject, generateText } from 'ai';
+import { Output, generateText } from 'ai';
 import type { LanguageModel } from 'ai';
 import { z } from 'zod';
 import type { ApographConfig } from '../commands/config.js';
@@ -329,14 +329,14 @@ export async function probeModelCapabilities(
 
   let structuredOutput = false;
   try {
-    const result = await generateObject({
+    const result = await generateText({
       model,
-      schema: ProbeSchema,
+      output: Output.object({ schema: ProbeSchema }),
       prompt: 'Reply with the JSON object {"ok": true}.',
       abortSignal,
-      maxTokens: 64,
+      maxOutputTokens: 64,
     });
-    structuredOutput = typeof result.object?.ok === 'boolean';
+    structuredOutput = typeof result.output?.ok === 'boolean';
   } catch (cause) {
     structuredOutput = false;
     firstError = truncate(redactSecrets(cause instanceof Error ? cause.message : String(cause)));
@@ -356,7 +356,7 @@ export async function probeModelCapabilities(
         },
       ],
       abortSignal,
-      maxTokens: 16,
+      maxOutputTokens: 16,
     });
     vision = result.text.trim().length > 0;
   } catch (cause) {

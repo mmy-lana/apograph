@@ -68,9 +68,9 @@ evidence is the test suite and the verification tiers, both of which you can run
 
 The published npm package is **`apograph-agents`**. It installs three binaries:
 
-> **Version note.** Published npm version: `apograph-agents@0.5.1` (tagged `v0.5.1`). The
-> 0.5.0 → 0.5.1 delta adds `robots.txt` enforcement, the recrawl safety fix, and README
-> corrections, and is covered by the 378-test suite.
+> **Version note.** This release is **`apograph-agents@0.6.0`** (tagged `v0.6.0`): it migrates
+> the LLM stack to AI SDK 6 + Zod 4 (clearing the 0.5.x production dependency advisories), keeps
+> Node.js ≥ 20 support, and is covered by the 388-test suite. Previous release: `0.5.1`.
 
 
 ```bash

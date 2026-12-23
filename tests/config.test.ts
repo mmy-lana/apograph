@@ -225,14 +225,30 @@ describe('secret redaction', () => {
 });
 
 describe('probeModelCapabilities (MODEL-03)', () => {
-  /** Minimal LanguageModelV1-compatible stub (cast keeps the test light). */
-  function mockModel(impl: () => Promise<unknown>): never {
+  /** Minimal LanguageModelV3-compatible stub; legacy payloads are normalized. */
+  function mockModel(impl: (options?: unknown) => Promise<unknown>): never {
     const stub = {
-      specificationVersion: 'v1',
+      specificationVersion: 'v3',
       provider: 'mock',
       modelId: 'mock-model',
-      defaultObjectGenerationMode: 'json',
-      doGenerate: impl,
+      supportedUrls: {},
+      doGenerate: async (options?: unknown) => {
+        const result = (await impl(options)) as Record<string, unknown> | null;
+        if (result !== null && Array.isArray(result.content)) return result;
+        const text = typeof result?.text === 'string' ? result.text : '';
+        return {
+          content: text.length > 0 ? [{ type: 'text' as const, text }] : [],
+          finishReason: { unified: 'stop' as const, raw: 'stop' },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+          warnings: [],
+        };
+      },
+      doStream: async () => {
+        throw new Error('doStream is not used in these tests');
+      },
     };
     return stub as never;
   }
