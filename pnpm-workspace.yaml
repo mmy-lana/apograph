@@ -6,3 +6,6 @@ allowBuilds:
   protobufjs: true
 overrides:
   apograph-agents: 'link:'
+  cross-spawn: '>=7.1.2 <8'
+  body-parser: '>=2.4.0 <3'
+  jsondiffpatch: '>=0.7.6 <1'
