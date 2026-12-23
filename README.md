@@ -68,11 +68,9 @@ evidence is the test suite and the verification tiers, both of which you can run
 
 The published npm package is **`apograph-agents`**. It installs three binaries:
 
-> **Version note.** The npm registry currently serves **0.5.0**; this repository is **0.5.1**
-> (tagged `v0.5.1`). The 0.5.1 build is verified locally — 378 tests, `tsc` build, and
-> `npm pack` (89 files, `apograph-agents-0.5.1.tgz`) — but it is **not yet published**, so
-> `npx apograph-agents@latest` resolves to 0.5.0. Everything described in this README applies
-> to both; treat the 0.5.1 difference as a patch-level delta.
+> **Version note.** Published npm version: `apograph-agents@0.5.1` (tagged `v0.5.1`). The
+> 0.5.0 → 0.5.1 delta adds `robots.txt` enforcement, the recrawl safety fix, and README
+> corrections, and is covered by the 378-test suite.
 
 
 ```bash
