@@ -70,7 +70,7 @@ The published npm package is **`apograph-agents`**. It installs three binaries:
 
 > **Version note.** Published npm version: `apograph-agents@0.5.1` (tagged `v0.5.1`). The
 > 0.5.0 → 0.5.1 delta adds `robots.txt` enforcement, the recrawl safety fix, and README
-> corrections, and is covered by the 378-test suite.
+> corrections, and is covered by the 388-test suite.
 
 
 ```bash
