@@ -1,6 +1,6 @@
 # AI SDK 6 + Zod 4 migration notes (branch `chore/ai-sdk-zod-migration`)
 
-Prepared 2026-12-23 for owner review. **Not merged, not published.** Branch base: `main` at `912c647` (`apograph-agents@0.5.1`).
+Prepared 2026-12-23 as **release 0.6.0** on branch `chore/ai-sdk-zod-migration` (draft PR #1), awaiting owner code approval. **Not merged, not tagged, not published yet.** Branch base: `main` at `912c647` (`apograph-agents@0.5.1`).
 
 ## Why this migration
 
@@ -64,26 +64,41 @@ packages through `getModel()` with an injected fake `fetch` (no network, no cred
 - **Error propagation**: a real 401 response through the gateway provider becomes `ProviderAuthError` with no retry;
   two 503 responses followed by success retry boundedly (3 attempts, 3000 ms + 7000 ms backoff) and return files.
 
-## Evidence (2026-12-23, on branch `chore/ai-sdk-zod-migration`)
+## Evidence (2026-12-23, on branch `chore/ai-sdk-zod-migration`, release 0.6.0 prep)
 
 - `npm run typecheck` — pass (`tsc --noEmit`, TypeScript 5.9.3)
 - `npm run build` — pass
-- `npm test` — **388/388 pass** (378 existing + 10 new provider-integration tests; 26 suites)
-- `pnpm audit --prod --audit-level high` (repo lockfile) — **exit 0, no known vulnerabilities** (was 16: 1 critical/4 high before overrides + 1 high before AI SDK upgrade)
-- Fresh consumer install of the packed tarball (`/tmp/apograph-migration-consumer`): installed `ai 6.0.352`, `zod 4.6.7`,
-  `@ai-sdk/openai 3.0.150`, `@ai-sdk/anthropic 3.0.150`; `npm audit --omit=dev` — **0 vulnerabilities**;
-  `apograph-agents --version` → `0.5.1`, `--help` OK, three bins present; unapproved-plan `synthesize` → exit 1 with
-  "The plan is not approved…" (gate unchanged).
-- `npm pack` — `apograph-agents-0.5.1.tgz`, **89 files**: only `dist/**`, `README.md`, `LICENSE`, `package.json`;
-  no source maps, tests, `.env`, keys, DBs, `node_modules`; entrypoints `dist/cli.js` and `dist/mcp.js` present.
-- No live LLM provider call was made (no credentials / network call); provider API compatibility is verified at the
-  request/response contract level with fake fetch.
+- `npm test` — **388/388 pass** (378 existing + 10 new provider-integration tests; 26 suites) on Node 24.16.0
+- `pnpm audit --prod --audit-level high` (repo lockfile) — **exit 0, no known vulnerabilities** (was 1 critical + 4 high before overrides/upgrade)
+- `npm pack` — `apograph-agents-0.6.0.tgz`, **89 files**: only `dist/**`, `README.md`, `LICENSE`, `package.json`
+  (`version: 0.6.0`, `engines.node: >=20`); no source maps, tests, `.env`, keys, DBs, `node_modules`;
+  entrypoints `dist/cli.js` and `dist/mcp.js` present
+- Fresh Node 24 consumer install of the packed tarball (`/tmp/apograph-060-consumer`): installed `ai 6.0.352`,
+  `zod 4.6.7`, `@ai-sdk/openai 3.0.150`, `@ai-sdk/anthropic 3.0.150`; `npm audit --omit=dev` — **0 vulnerabilities**;
+  `apograph-agents --version` → `0.6.0`; `--help` OK; all three bins present; unapproved-plan `synthesize` → exit 1
+  with "The plan is not approved…" (gate unchanged)
 
-## Not done / owner decision
+### Node 20 compatibility verification
 
-- Not merged to `main`; no version bump, no git tag, no npm publish. `package.json` version remains `0.5.1` so the
-  branch cannot be accidentally published over the existing version. A new version (e.g. `0.6.0` or `0.5.2`) requires
-  owner approval.
-- Published npm 0.5.1 remains on the old dependencies until a new version is published.
-- Node 20 was not exercised locally (host Node 24); AI SDK 6 declares Node ≥18 and the package `engines` stays `>=20`.
-- An audit clears documented advisories; it does not prove absence of other vulnerabilities.
+- **Packaged CLI on Node 20.20.2 (Docker `node:20-alpine` consumer install of `apograph-agents-0.6.0.tgz`):**
+  fresh npm install succeeded (121 packages), installed `ai 6.0.352`, `zod 4.6.7`, `@ai-sdk/openai 3.0.150`,
+  `@ai-sdk/anthropic 3.0.150`; `npm audit --omit=dev` → **0 vulnerabilities**; `apograph-agents --version` → `0.6.0`;
+  `--help` OK; unapproved-plan `synthesize` → exit `1` with the approval-gate refusal.
+- **Full test suite on Node 20.20.2:** 31 test files transpiled with the repo's TypeScript (`tsc --noCheck`) and run with
+  Node 20's `node --test` → **388/388 pass, 26 suites** (same suite as Node 24). The project's own `npm test` script
+  executes `.ts` test files directly via Node's native type stripping, which needs Node 22+; that pre-existing
+  dev-tooling detail is unchanged and CI runs Node 24. The shipped runtime (`dist/**`, pure JS, `engines.node >=20`)
+  and all 388 tests were verified on Node 20.
+- **Provider contracts on Node 20:** the 10 provider-integration tests passed under Node 20; all four providers still
+  use their expected endpoints/auth/body (Chat Completions for OpenAI-compatible providers, Messages for Anthropic).
+- No live LLM/provider call was made (no credentials); provider API compatibility is verified at the
+  request/response contract level with fake fetch through the real provider packages.
+
+## Release preparation and owner approval gate
+
+- `package.json` version bumped to **0.6.0** on the branch; `CHANGELOG.md` 0.6.0 section and README version note updated;
+  no git tag `v0.6.0` and no npm publish has been performed.
+- **Awaiting owner code approval.** After approval: merge PR #1 → run publishing preflight checks → tag `v0.6.0` →
+  publish `apograph-agents@0.6.0` → verify registry, clean consumer install and published README, then update posts.
+- Published npm 0.5.1 still carries the old AI SDK 4 dependency tree until 0.6.0 is published.
+- An audit clearing documented advisories is point-in-time and does not prove absence of other vulnerabilities.
